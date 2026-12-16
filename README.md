@@ -1,4 +1,4 @@
-# Vehicle Service Management (`Vehicle-Service`)
+﻿# Vehicle Service Management (`Vehicle-Service`)
 
 Enterprise low-code automotive service workflow and case lifecycle architecture built with **Pega Blueprint** and **Pega App Studio** (`Blueprint ID: BP-2418280`).
 
@@ -28,6 +28,58 @@ flowchart LR
 ```
 
 - **Repository Artifacts**: [Pega Blueprint Overview PDF](Pega%20Blueprint%20-%20Vehicle%20Service%20Management.pdf) · [Technical Architecture Report](REPORT.pdf) · [Walkthrough Video](video/VehicleServiceManagement_Demo_Tharunkumar_K.webm) · [UI & Story Screenshots](screenshots/) · [Blueprint Export](Vehicle%20Service%20Management%2020260829T165023927%20GMT.blueprint)
+
+---
+
+## Existing Solutions & Critical Gaps
+
+- **Fragmented Intake & Unvalidated Requests**: Traditional service-center workflows rely on manual paper forms or disconnected spreadsheets, leading to missing `Vehicle ID`, `Vehicle Model`, `Vehicle Type`, or `Issue Description` fields at intake.
+- **Unsequenced Inspections & Manual Costing**: Without enforced stage gates, estimates are often quoted before a formal `Vehicle Inspection` (`Inspection Notes` and `Condition Rating`) is completed, and labor/parts totals are calculated manually with high error rates.
+- **Informal Customer Approvals**: Verbal or ad-hoc estimate approvals create billing disputes and leave rejected requests in ambiguous states without clean case resolution.
+- **Static Technician Assignment & No SLA Governance**: Manual dispatch fails to separate heavy-vehicle workloads from light-vehicle bays and lacks automated deadline tracking, causing overdue jobs to go unflagged and unescalated.
+
+---
+
+## Proposed Solution
+
+`Vehicle-Service` (`VehicleServiceManagement`, Pega Blueprint `BP-2418280`) models the entire automotive service lifecycle as a structured **Pega Infinity '24.1** case type (`Vehicle Service Request`):
+
+- **Validated Intake & Sequenced Stages**: Enforces required vehicle and issue metadata at submission, then gates `Service Estimate` generation behind completed `Vehicle Inspection` records.
+- **Automated Costing & Approval Gate**: Computes `Total Cost = Labor Cost + Parts Cost` automatically and routes itemized estimates to the customer for explicit `Approval Status` before any repair work begins.
+- **Queue-Based Routing & Auto-Assignment**: Routes approved cases to `HeavyVehicleQueue` or `LightVehicleQueue` based on `Vehicle Type` and auto-assigns technicians.
+- **Built-In SLA Escalation & Completion Alerts**: Enforces a **2-day Goal** (flagging) and **3-day Deadline** (priority escalation) while persisting 7 local data objects and dispatching completion summaries.
+
+---
+
+## Technical Approach & System Architecture
+
+The application orchestrates 6 personas/channels, 7 local Pega System of Record (SOR) data objects, rule-based work queues, and SLA timers within **Pega App Studio**:
+
+```mermaid
+flowchart TD
+    Customer["Customer / Intake Channel"] -->|"Submit Request"| Case["Vehicle Service Request Case"]
+    Case -->|"Stage 1: Validate"| Intake["Intake & Data Validation"]
+    Intake -->|"Stage 2: Assign Advisor"| Inspection["Vehicle Inspection (Notes & Condition Rating)"]
+    Inspection -->|"Stage 3: Compute Total Cost"| Estimate["Service Estimate (Labor + Parts)"]
+    Estimate -->|"Stage 4: Approval Gate"| Approval{"Customer Approval Status"}
+    Approval -->|"Rejected"| ResolvedRejected["Resolved - Rejected"]
+    Approval -->|"Approved"| Router{"Vehicle Type Router"}
+    Router -->|"Heavy Vehicle"| HeavyQ["HeavyVehicleQueue"]
+    Router -->|"Other Types"| LightQ["LightVehicleQueue"]
+    HeavyQ -->|"Auto-Assign Technician"| Exec["Service Execution & Status"]
+    LightQ -->|"Auto-Assign Technician"| Exec
+    Exec -->|"Stage 5: Resolve"| Notify["Service Completion Notification"]
+    SLA["SLA Governance (2-Day Goal / 3-Day Deadline)"] -.->|"Flag & Escalate Priority"| Case
+    SOR[("7 Local Pega Data Objects")] <-->|"Persist History"| Case
+```
+
+---
+
+## Impact
+
+- **Eliminates Intake & Estimation Errors**: Mandatory field validation, sequenced inspection-before-estimate gating, and automated `Total Cost` calculation remove manual handoff gaps.
+- **Accelerates Bay Dispatch**: Rule-based routing between `HeavyVehicleQueue` and `LightVehicleQueue` with automatic technician assignment reduces idle queue time.
+- **Enforces Accountability & Auditability**: The 2-day Goal / 3-day Deadline SLA prevents stalled cases, while 7 linked local data objects (`Customer`, `Vehicle`, `Vehicle Service Request`, `Vehicle Inspection`, `Service Estimate`, `Service Assignment`, `Service Completion Notification`) maintain a complete service history.
 
 ---
 
