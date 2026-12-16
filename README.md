@@ -1,4 +1,4 @@
-﻿# Vehicle Service Management (`Vehicle-Service`)
+# Vehicle Service Management (`Vehicle-Service`)
 
 Enterprise low-code automotive service workflow and case lifecycle architecture built with **Pega Blueprint** and **Pega App Studio** (`Blueprint ID: BP-2418280`).
 
